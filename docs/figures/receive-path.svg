@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif">
+  <title id="t">shard-listener: from multicast groups to a downstream consumer</title>
+  <desc id="d">shard-listener joins the multicast groups that shard-proxy sends to, filters frames by shard and subtree, and forwards the matching ones to a downstream consumer, another multicast domain or header consumers. It watches the sequence numbers of each flow and, when some are skipped, sends a NACK to a retry endpoint.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#9aa3b5"/>
+    </marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#5b93f5"/>
+    </marker>
+    <style>
+      .box { fill: #14171e; stroke: #4a5366; stroke-width: 1.5; }
+      .node { fill: #0b1426; stroke: #5b93f5; stroke-width: 1.5; }
+      .key { fill: #2f6fde; }
+      .h { font-size: 15px; font-weight: 650; fill: #eef1f7; }
+      .s { font-size: 12.5px; fill: #b4bccb; }
+      .w { font-size: 15px; font-weight: 650; fill: #ffffff; }
+      .wb { font-size: 12px; font-weight: 500; fill: #ffffff; }
+      .lab { font-size: 12px; fill: #b4bccb; }
+      .line { stroke: #9aa3b5; stroke-width: 1.6; fill: none; }
+      .plane { stroke: #5b93f5; stroke-width: 2.4; fill: none; }
+    </style>
+  </defs>
+  <rect width="960" height="400" fill="#000000"/>
+
+  <!-- proxy -->
+  <rect class="box" x="24" y="60" width="170" height="86" rx="12"/>
+  <text class="h" x="40" y="90">shard-proxy</text>
+  <text class="s" x="40" y="110">sends numbered frames</text>
+  <text class="s" x="40" y="127">to multicast groups</text>
+
+  <path class="plane" d="M194 103H286" marker-end="url(#b)"/>
+  <text class="lab" x="208" y="125">multicast</text>
+
+  <!-- listener -->
+  <rect class="key" x="290" y="40" width="230" height="126" rx="12"/>
+  <text class="w" x="306" y="72">shard-listener</text>
+  <text class="wb" x="306" y="98">joins the groups it wants,</text>
+  <text class="wb" x="306" y="116">filters by shard and subtree,</text>
+  <text class="wb" x="306" y="134">watches each flow's numbers</text>
+
+  <!-- outputs -->
+  <path class="line" d="M520 103H590V68H656" marker-end="url(#a)"/>
+  <path class="line" d="M590 103V164H656" marker-end="url(#a)"/>
+  <path class="line" d="M590 164V260H656" marker-end="url(#a)"/>
+
+  <rect class="box" x="660" y="30" width="276" height="76" rx="12"/>
+  <text class="h" x="676" y="58">Downstream consumer</text>
+  <text class="s" x="676" y="78">matching transactions, header stripped</text>
+  <text class="s" x="676" y="94">by default, over unicast UDP or TCP</text>
+
+  <rect class="box" x="660" y="126" width="276" height="76" rx="12"/>
+  <text class="h" x="676" y="154">Another multicast domain</text>
+  <text class="s" x="676" y="174">optional: matching frames sent on</text>
+  <text class="s" x="676" y="190">to a separate set of groups</text>
+
+  <rect class="box" x="660" y="222" width="276" height="76" rx="12"/>
+  <text class="h" x="676" y="250">Header consumers</text>
+  <text class="s" x="676" y="270">optional: each block header sent</text>
+  <text class="s" x="676" y="286">on a group of its own</text>
+
+  <!-- recovery -->
+  <path class="line" d="M350 166V266" marker-end="url(#a)"/>
+  <path class="line" d="M460 270V170" marker-end="url(#a)"/>
+  <text class="lab" x="362" y="214">NACK for</text>
+  <text class="lab" x="362" y="230">the gap</text>
+  <text class="lab" x="472" y="222">ACK or MISS</text>
+
+  <rect class="box" x="290" y="270" width="230" height="86" rx="12"/>
+  <text class="h" x="306" y="300">Retry endpoint</text>
+  <text class="s" x="306" y="320">found by its beacon, asked</text>
+  <text class="s" x="306" y="337">for the frames that are missing</text>
+
+  <text class="lab" x="24" y="386">A skipped number means lost frames: the listener asks a retry endpoint for them and moves to the next endpoint on a MISS.</text>
+</svg>
