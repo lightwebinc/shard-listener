@@ -16,6 +16,8 @@ performs NORM-inspired NACK-based gap recovery via HashKey/SeqNum per-flow
 sequence tracking with BRC-126 beacon-discovered retry endpoints and
 tier-based escalation.
 
+![shard-listener joins multicast groups, forwards the matching frames downstream and asks a retry endpoint for the ones it missed](docs/figures/receive-path.svg)
+
 ```
 FF05::B:<shard>:9001 ──multicast──►  shard-listener  ──UDP/TCP──►  downstream :9100
 [Control Groups]    ──multicast──►  (BRC-127 SubtreeGroupAnnounce) └─multicast►  FF05::B:<shard>
