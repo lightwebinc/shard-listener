@@ -141,13 +141,13 @@ func started(t *testing.T, port, want int, start func(context.Context) error) {
 }
 
 // beaconShapes are the ways the beacon listener holds a port: one any-source
-// group, the FF0x/FF3x pair of -control-group-compat=both, and an SSM roster.
+// group, two groups on one port, and an SSM roster.
 func beaconShapes(lo *net.Interface, port int) map[string]*BeaconListener {
 	asm := &net.UDPAddr{IP: net.ParseIP("ff05::b:fffd"), Port: port}
-	ssm := &net.UDPAddr{IP: net.ParseIP("ff35::b:fffd"), Port: port}
+	ssm := &net.UDPAddr{IP: net.ParseIP("ff0e::b:fffd"), Port: port}
 	return map[string]*BeaconListener{
 		"any-source group": {Registry: NewRegistry(), Iface: lo, Groups: []*net.UDPAddr{asm}},
-		"compat pair":      {Registry: NewRegistry(), Iface: lo, Groups: []*net.UDPAddr{asm, ssm}},
+		"group pair":       {Registry: NewRegistry(), Iface: lo, Groups: []*net.UDPAddr{asm, ssm}},
 		"ssm roster": {Registry: NewRegistry(), Iface: lo, Groups: []*net.UDPAddr{ssm},
 			Sources: []netip.Addr{netip.MustParseAddr("2001:db8::10")}},
 	}
@@ -227,7 +227,7 @@ func TestControlListeners_DoNotTakeWorkerUnicast(t *testing.T) {
 	if err != nil {
 		t.Fatalf("worker bind: %v", err)
 	}
-	started(t, port, 3, beaconShapes(lo, port)["compat pair"].Start) // worker + one socket per beacon group
+	started(t, port, 3, beaconShapes(lo, port)["group pair"].Start) // worker + one socket per beacon group
 	started(t, port, 4, announceListener(lo, port).Start)            // + the announce socket
 
 	const n = 64

@@ -64,7 +64,7 @@
 //	-beacon-enabled                    BEACON_ENABLED                     true             Enable ADVERT beacon listener
 //	-beacon-port                       BEACON_PORT                        9300             UDP port for beacon reception
 //	-beacon-scope                      BEACON_SCOPE                       site             Multicast scope for beacon groups
-//	-control-group-compat              CONTROL_GROUP_COMPAT               both             Control-group (0xFFFD/0xFFFC) prefix: asm-only | both | derived (BRC-126/129 flag day)
+//	-control-group-compat              CONTROL_GROUP_COMPAT               both             Control-group (0xFFFD/0xFFFC) prefix: asm-only | both | derived (all yield FF0X::B)
 //	-manifest-consumer-enabled         MANIFEST_CONSUMER_ENABLED          false            Opt-in BRC-139 manifest consumer
 //	-manifest-beacon-port              MANIFEST_BEACON_PORT               9001             UDP port on the beacon group carrying BRC-139 manifests (mirrors the proxy)
 //	-manifest-bootstrap                MANIFEST_BOOTSTRAP                 optional         optional | required (validated, not acted on)
@@ -538,10 +538,10 @@ func Load() (*Config, error) {
 		"multicast scope for beacon group joins: link | site | org | global")
 	flag.StringVar(&c.ControlGroupCompat, "control-group-compat", envStr("CONTROL_GROUP_COMPAT", ControlGroupBoth),
 		"prefix for the BRC-129 control groups this listener joins (0xFFFD beacon + manifest, 0xFFFC subtree group announce): "+
-			"'asm-only' = always the any-source FF0x form; "+
-			"'both' (default, receiver-safe) = join FF0x and the -source-mode-derived FF3x; "+
-			"'derived' = BRC-126/129 conformant, FF3x under -source-mode=ssm. "+
-			"Upgrade receivers to 'both' before moving any sender to 'derived'")
+			"'asm-only' = the scope-table FF0X form; "+
+			"'both' (default) = scope-table and -source-mode-derived prefixes, deduplicated; "+
+			"'derived' = BRC-126/129 derivation from -source-mode and scope. "+
+			"All three yield FF05::B at site and FF0E::B at global")
 	flag.BoolVar(&c.AutoConfigEnabled, "manifest-consumer-enabled", envBool("MANIFEST_CONSUMER_ENABLED", false),
 		"opt-in BRC-139 manifest consumer (off by default): pilot-group auto-join and telemetry; -shard-bits and -source-mode stay as configured, and disagreement is reported as divergence")
 	flag.IntVar(&c.AutoConfigBeaconPort, "manifest-beacon-port", envInt("MANIFEST_BEACON_PORT", 9001),

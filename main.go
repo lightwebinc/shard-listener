@@ -252,12 +252,7 @@ func run() error {
 	if !delivery && groupReg != nil {
 		// BRC-127 subtree group announcements sit on control-plane group
 		// index 0xFFFC, so BRC-129's prefix rule applies to them exactly as
-		// it does to the beacon: under SSM the address is FF3x, not FF0x.
-		// This used to read the any-source scope table unconditionally
-		// while shard-proxy already emitted via its -source-mode-derived
-		// prefix, so on an SSM fabric the two sides sat on different groups
-		// and no announcement ever arrived. -control-group-compat covers
-		// this group too; its default ("both") joins either.
+		// it does to the beacon: FF0X::B:FFFC, joined as (S,G) under SSM.
 		var announceGroups []*net.UDPAddr
 		for _, scopeName := range cfg.AnnounceScopes {
 			prefixes, err := cfg.AnnounceGroupPrefixes(scopeName)
@@ -307,13 +302,10 @@ func run() error {
 
 	// Start beacon listener for dynamic endpoint discovery (receiver-side).
 	if !delivery && cfg.BeaconEnabled {
-		// BRC-126 §Beacon Scopes / BRC-129 §Source Mode: under SSM the
-		// beacon group takes the source-specific FF3x prefix, not the
-		// any-source FF0x one. -control-group-compat selects which; its
-		// default ("both") joins BOTH so a listener upgraded ahead of the
-		// retry endpoints still hears an FF05 ADVERT. Config.Load has
-		// already validated this, so the old silent fall back to 0xFF05 is
-		// gone: an unusable scope is a startup error, not a wrong join.
+		// BRC-126 §Beacon Scopes / BRC-129 §Source Mode: the beacon group
+		// is FF0X::B:FFFD (FF05 site, FF0E global), joined as (S,G) under
+		// SSM. Config.Load has already validated -control-group-compat, so
+		// an unusable scope is a startup error.
 		beaconPrefixes, err := cfg.BeaconGroupPrefixes()
 		if err != nil {
 			slog.Error("beacon group derivation failed", "err", err)
@@ -1026,9 +1018,8 @@ func buildSSMSources(ctx context.Context, cfg *config.Config, beefJoinIdx []uint
 // demuxes on the MsgType byte, so one socket serving both ports' traffic:
 // the case where an operator sets them equal: needs no special handling.
 //
-// beaconIPs carries one address per -control-group-compat prefix (FF0x
-// and/or FF3x, see config/controlgroup.go), so during the flag day each
-// port yields one entry per prefix. Each entry becomes its own socket, bound
+// beaconIPs carries one address per resolved control-group prefix (see
+// config/controlgroup.go), so each port yields one entry per prefix. Each entry becomes its own socket, bound
 // to its group address (BeaconListener.Start).
 func beaconGroups(cfg *config.Config, beaconIPs []net.IP) []*net.UDPAddr {
 	ports := []int{cfg.BeaconPort}

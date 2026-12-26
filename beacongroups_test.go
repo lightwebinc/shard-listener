@@ -53,13 +53,11 @@ func TestBeaconGroups_EqualPortsShareOneSocket(t *testing.T) {
 	}
 }
 
-// -control-group-compat=both makes each port carry BOTH the any-source and
-// the source-specific form of the beacon group, so an upgraded listener
-// hears a retry endpoint on either side of the flag day. Each entry becomes
-// its own socket bound to its group address, so this is 4 sockets on 2 ports.
-func TestBeaconGroups_DualPrefixDuringTransition(t *testing.T) {
+// Each resolved prefix yields one socket per port, bound to its group
+// address, so two prefixes on two ports are 4 sockets.
+func TestBeaconGroups_TwoPrefixesTwoPorts(t *testing.T) {
 	asm := net.ParseIP("ff05::b:fffd")
-	ssm := net.ParseIP("ff35::b:fffd")
+	ssm := net.ParseIP("ff0e::b:fffd")
 
 	got := beaconGroups(&config.Config{
 		BeaconPort:           9300,
@@ -80,11 +78,10 @@ func TestBeaconGroups_DualPrefixDuringTransition(t *testing.T) {
 	}
 }
 
-// THE DEFECT, end to end through the code path main.go runs: -source-mode
-// ssm must put the beacon socket on the source-specific group BRC-126 and
-// BRC-129 name (FF35::B:FFFD at site scope), not the any-source FF05 one
-// this always used to derive.
-func TestBeaconGroups_SSMDerivesSourceSpecificAddress(t *testing.T) {
+// End to end through the code path main.go runs: -source-mode ssm puts the
+// beacon socket on the group BRC-126 and BRC-129 name (FF05::B:FFFD at site
+// scope).
+func TestBeaconGroups_SSMDerivesFF0XBAddress(t *testing.T) {
 	cfg := &config.Config{
 		BeaconPort:         9300,
 		MCGroupID:          shard.DefaultGroupID,
@@ -105,16 +102,14 @@ func TestBeaconGroups_SSMDerivesSourceSpecificAddress(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("groups = %d, want 1", len(got))
 	}
-	want := net.ParseIP("ff35::b:fffd")
+	want := net.ParseIP("ff05::b:fffd")
 	if !got[0].IP.Equal(want) {
 		t.Errorf("beacon join address = %s, want %s", got[0].IP, want)
 	}
 }
 
-// The shipped receiver default spans the flag day: an upgraded listener
-// joins the group un-upgraded retry endpoints still advertise into as well
-// as the conformant one, so rolling listeners first can never go deaf.
-func TestBeaconGroups_ReceiverDefaultJoinsBoth(t *testing.T) {
+// The receiver default ("both") resolves to the one FF05::B:FFFD group.
+func TestBeaconGroups_ReceiverDefaultIsOneGroup(t *testing.T) {
 	cfg := &config.Config{
 		BeaconPort:         9300,
 		MCGroupID:          shard.DefaultGroupID,
@@ -126,7 +121,7 @@ func TestBeaconGroups_ReceiverDefaultJoinsBoth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(prefixes) != 2 || prefixes[0] != 0xFF05 || prefixes[1] != 0xFF35 {
-		t.Fatalf("prefixes = %#04x, want [0xff05 0xff35]", prefixes)
+	if len(prefixes) != 1 || prefixes[0] != 0xFF05 {
+		t.Fatalf("prefixes = %#04x, want [0xff05]", prefixes)
 	}
 }

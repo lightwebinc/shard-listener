@@ -100,7 +100,7 @@ func TestLoad_SourceModeSSM(t *testing.T) {
 	if _, err := loadWithArgs(t, withIface(t, "-source-mode=ssm")...); err == nil {
 		t.Error("ssm without bootstrap should error")
 	}
-	// SSM with a beacon bootstrap succeeds and switches the prefix to FF3x.
+	// SSM with a beacon bootstrap succeeds and keeps the FF05 prefix.
 	c, err := loadWithArgs(t, withIface(t,
 		"-source-mode=ssm", "-scope=site", "-ssm-bootstrap-beacon=2001:db8::1")...)
 	if err != nil {

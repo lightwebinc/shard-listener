@@ -19,7 +19,7 @@ import (
 // and a manifest announcer on a different address.
 func ssmTestConfig() *config.Config {
 	return &config.Config{
-		MCPrefix:             0xFF35,
+		MCPrefix:             0xFF05,
 		MCGroupID:            shard.DefaultGroupID,
 		NumGroups:            4,
 		SSMBootstrapManifest: []string{"2001:db8::50"},

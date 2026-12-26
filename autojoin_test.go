@@ -85,7 +85,7 @@ func engineGroup(t *testing.T, e *shard.Engine, idx uint32) netip.Addr {
 // in the SSM range is not routed, so the group would stay silent. A leave
 // names the same sources, and a startup group is never touched.
 func TestAutoJoin_SSMJoinsPublishers(t *testing.T) {
-	engine := shard.New(0xFF35, shard.DefaultGroupID, 2)
+	engine := shard.New(0xFF05, shard.DefaultGroupID, 2)
 	publishers := addrs("2001:db8::11")
 	w1, w2 := newFakeJoiner(), newFakeJoiner()
 	a, _ := testAutoJoin(engine, []uint32{0}, publishers, nil, w1, w2)
@@ -133,7 +133,7 @@ func TestAutoJoin_ASMJoinsAnySource(t *testing.T) {
 // membership. With an explicit -shard-include, a pilot-only group is joined
 // and left with its pilot.
 func TestAutoJoin_StartupShardsAreNeverLeft(t *testing.T) {
-	engine := shard.New(0xFF35, shard.DefaultGroupID, 2)
+	engine := shard.New(0xFF05, shard.DefaultGroupID, 2)
 	publishers := addrs("2001:db8::11")
 
 	w := newFakeJoiner()
@@ -159,7 +159,7 @@ func TestAutoJoin_StartupShardsAreNeverLeft(t *testing.T) {
 // A join refused for lack of source-filter capacity is retried with backoff,
 // so freeing capacity restores the membership while the pilot still wants it.
 func TestAutoJoin_RetriesFailedJoin(t *testing.T) {
-	engine := shard.New(0xFF35, shard.DefaultGroupID, 2)
+	engine := shard.New(0xFF05, shard.DefaultGroupID, 2)
 	w := newFakeJoiner()
 	g1 := engineGroup(t, engine, 1)
 	w.failJoins[g1] = 1
@@ -191,7 +191,7 @@ func TestAutoJoin_RetriesFailedJoin(t *testing.T) {
 
 // A pilot that expires while its join is still failing ends the retries.
 func TestAutoJoin_ExpiryCancelsRetry(t *testing.T) {
-	engine := shard.New(0xFF35, shard.DefaultGroupID, 2)
+	engine := shard.New(0xFF05, shard.DefaultGroupID, 2)
 	w := newFakeJoiner()
 	g1 := engineGroup(t, engine, 1)
 	w.failJoins[g1] = 1000
@@ -230,7 +230,7 @@ func TestAutoJoin_FilterFollowsPilots(t *testing.T) {
 
 	excluded := [32]byte{0xEE}
 	filt := filter.New([]uint32{0}, nil, [][32]byte{excluded}, nil)
-	engine := shard.New(0xFF35, shard.DefaultGroupID, 2)
+	engine := shard.New(0xFF05, shard.DefaultGroupID, 2)
 	worker := listener.New(0, lo, 0, nil, engine, filt, egr, nil, nil, nil, false)
 	a, _ := testAutoJoin(engine, []uint32{0}, addrs("2001:db8::11"), filt, newFakeJoiner())
 
@@ -277,7 +277,7 @@ func TestAutoJoin_FilterFollowsPilots(t *testing.T) {
 // when the worker still holds every source) instead of trusting its own
 // record of a membership the failed leave cut short.
 func TestAutoJoin_PilotReturnAfterFailedLeave(t *testing.T) {
-	engine := shard.New(0xFF35, shard.DefaultGroupID, 2)
+	engine := shard.New(0xFF05, shard.DefaultGroupID, 2)
 	publishers := addrs("2001:db8::11", "2001:db8::12")
 	w := newFakeJoiner()
 	g1 := engineGroup(t, engine, 1)
