@@ -45,12 +45,12 @@ shard-proxy
    │ BRC-127 datagrams      → FF05::B:FFFC          (GroupSubtreeGroupAnnounce)
    │ BRC-149 BEEF frames    → FF05::B:1000+         (BRC-148 object plane band)
    ▼
-Multicast fabric (site-scoped FF05::/16 under ASM, FF35::/16 under SSM)
+Multicast fabric (site-scoped FF05::B block; (S,G) joins under SSM)
    │
    ├── FF05::B:<shard>   BRC-124/BRC-128 transaction frames
    ├── FF05::B:FFFE      BRC-131 block control + BRC-134 anchor (always joined; configured -scope)
    ├── FF05::B:FFFB      BRC-132 subtree data (when -subtree-data-enabled)
-   ├── FF05::B:FFFC      BRC-127 subtree group announcements (when -subtree-groups set; FF35 under SSM)
+   ├── FF05::B:FFFC      BRC-127 subtree group announcements (when -subtree-groups set)
    ├── FF05::B:1000+     BRC-149 BEEF objects (when -beef-topics or -beef-groups set)
    └── FF05::B:FFFD      BRC-126 ADVERT beacon + BRC-139 manifest (own port)
        │
@@ -88,7 +88,7 @@ Source lists per group come from two places:
 
 | Group                          | Source set                                                                                    |
 | ------------------------------ | --------------------------------------------------------------------------------------------- |
-| Data groups (`FF35::B:idx`, startup and auto-join), BEEF band, BlockBroadcast (`:FFFE`) | `-ssm-publishers-static`: the proxies' `-bind-source` addresses (the proxy emits all three) |
+| Data groups (`FF05::B:idx`, startup and auto-join), BEEF band, BlockBroadcast (`:FFFE`) | `-ssm-publishers-static`: the proxies' `-bind-source` addresses (the proxy emits all three) |
 | Beacon (`:FFFD`)               | `-ssm-bootstrap-beacon`: the retry-endpoint pod IPs (retry-endpoint emits NACK ADVERTs)       |
 | Manifest port of the beacon group | `-ssm-bootstrap-manifest`: the shard-manifest pod IPs                                      |
 | Subtree data, subtree group announce (`:FFFB`, `:FFFC`) | `-ssm-bootstrap-subtree-announce`, which must name the proxies (they emit both); unset, the `-ssm-publishers-static` set |
@@ -110,10 +110,9 @@ manifest-announced source set (BRC-139 `SourcesValid`) through
 Bootstrap lists are resolved via the shared `bootstrap.Resolver`
 (`shard-common/bootstrap`): DNS names or IPv6 literals; fail-closed
 startup; last-good retention on transient refresh failures. The joins are
-issued from the set resolved at startup. The
-addressing prefix switches from `FF0x` (ASM) to `FF3x` (SSM) per
-`shard.Prefix(SourceModeSSM, scope)`: FF35 for site, FF3E for global,
-the only two scopes SSM accepts.
+issued from the set resolved at startup. Groups stay
+in the FF0X::B block under SSM per `shard.Prefix(SourceModeSSM, scope)`:
+FF05 for site, FF0E for global, the only two scopes SSM accepts.
 
 See the [Source-Specific Multicast design](https://github.com/lightwebinc/bsv-multicast/blob/main/DESIGN.md#source-specific-multicast-ssm)
 for fabric prerequisites (PIM-SSM, MLDv2, raised `mld_max_msf`).
@@ -424,20 +423,15 @@ listener can instead recover frames over the **unicast NACK return channel**:
 ## Beacon discovery
 
 Retry endpoints multicast 56-byte ADVERT datagrams to the beacon group
-(`ff05::B:FFFD` for site scope under ASM, `ff35::B:FFFD` under SSM; UDP port
+(`ff05::B:FFFD` for site scope, in either source mode; UDP port
 9300 by default). Each ADVERT carries the endpoint's NACKAddr (unicast
 IPv6), tier, preference, and flags.
 
-The group address is a function of the source mode as well as the scope, per
-BRC-126 §Beacon Scopes and BRC-129 §Source Mode and Address Range: under SSM
-the control-plane groups take the source-specific `FF3x` prefix, exactly as
-the data-plane shard groups do. Which form this listener joins is selected
-by `-control-group-compat`, whose default (`both`) joins the any-source and
-the source-specific form together so a listener upgraded ahead of the retry
-endpoints keeps hearing them. See
+The control-plane groups sit in the FF0X::B block, per BRC-126 §Beacon
+Scopes and BRC-129 §Source Mode and Address Range, exactly as the data-plane
+shard groups do; under SSM the listener joins them as (S,G). See
 [configuration.md](./configuration.md#-control-group-compat--control_group_compat-default-both)
-for the rollout order; moving a sender to the source-specific group before
-every receiver has joined it stops discovery silently.
+for `-control-group-compat`.
 
 The `discovery.BeaconListener` goroutine joins the beacon group and upserts
 endpoints into the `discovery.Registry` on each received ADVERT. The registry

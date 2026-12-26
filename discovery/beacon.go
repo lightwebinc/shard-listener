@@ -28,9 +28,8 @@ import (
 // any-source (IPV6_JOIN_GROUP).
 //
 // Each Groups entry gets its own socket, bound to the group address on its
-// port (bindGroupSocket): the BRC-126/129 transition config, the any-source
-// FF0x beacon group and the source-specific FF3x one on -beacon-port, is two
-// sockets on one port. A socket bound to its group sees only that group's
+// port (bindGroupSocket): two beacon groups on -beacon-port are two sockets
+// on one port. A socket bound to its group sees only that group's
 // datagrams, never unicast to the port.
 type BeaconListener struct {
 	Registry *Registry

@@ -63,9 +63,9 @@ for the full design. ASM remains the default; SSM is fully opt-in.
 
 ### `-source-mode` / `SOURCE_MODE` (default: `asm`)
 
-Multicast addressing model: `asm` (FF0x scope; default) or `ssm`
-(FF3x scope per RFC 4607). In SSM mode the prefix is derived via
-`shard.Prefix(SSM, scope)`: FF35 for site, FF3E for global, the only two
+Multicast addressing model: `asm` (default) or `ssm` ((S,G) joins per
+RFC 4607). Groups stay in the FF0X::B block: the prefix is derived via
+`shard.Prefix(SSM, scope)`: FF05 for site, FF0E for global, the only two
 scopes SSM accepts (`-scope link|org` with `-source-mode ssm` is a startup
 error). All three
 join sites (data plane, beacon, subtree-announce) branch between
@@ -684,44 +684,36 @@ retry endpoints.
 Multicast scope for the beacon group join. Must match the `-beacon-scope`
 used by the retry endpoints.
 
-The prefix also depends on `-source-mode`: per BRC-126 §Beacon Scopes and
-BRC-129 §Source Mode and Address Range, the control-plane groups take the
-source-specific `FF3x` form under SSM. `-control-group-compat` (below)
-selects which form this listener joins.
+Per BRC-126 §Beacon Scopes and BRC-129 §Source Mode and Address Range the
+control-plane groups sit in the FF0X::B block; under `-source-mode ssm` the
+listener joins them as (S,G).
 
 | Value | ASM prefix | SSM prefix | Reach |
 |--------|-----------|------------|--------------------------------------|
 | `link` | `FF02` | none | Same L2 segment only |
-| `site` | `FF05` | `FF35` | Site-local; crosses routers within a site |
+| `site` | `FF05` | `FF05` | Site-local; crosses routers within a site |
 | `org` | `FF08` | none | Organization-wide |
-| `global` | `FF0E` | `FF3E` | Internet-wide |
+| `global` | `FF0E` | `FF0E` | Internet-wide |
 
 BRC-129 tables an SSM control group at site and global scope only, so
-`link` and `org` are ASM-only. With `-control-group-compat derived` (an
-explicit request for the conformant address), combining either with
-`-source-mode ssm` is a startup error rather than a silent fall back to
-`FF0x`. With `asm-only` or `both` they keep working (`both`
-simply has no second form to add), so the default settings
-can never fail to start.
+`link` and `org` are ASM-only. With `-control-group-compat derived`,
+combining either with `-source-mode ssm` is a startup error. With
+`asm-only` or `both` they join the scope-table group.
 
-At site scope the beacon group is therefore `FF05::B:FFFD` under ASM and
-`FF35::B:FFFD` under SSM; at global scope, `FF0E::B:FFFD` and `FF3E::B:FFFD`.
+At site scope the beacon group is `FF05::B:FFFD`; at global scope,
+`FF0E::B:FFFD`, in either source mode.
 
 > **Firewall:** the listener's nftables input chain must accept UDP traffic on
 > `beacon-port` from the beacon multicast prefix (`ff00::/8`) on the fabric
 > interface. The `listener-infra` Ansible role already includes this rule.
-> `ff00::/8` covers both `FF0x` and `FF3x`, so the rule needs no change, but
-> any deployment that narrowed it to the ASM block (`ff05::/16`,
-> `ff0e::/16`) must widen it to the matching SSM block (`ff35::/16`,
-> `ff3e::/16`) before moving off `-control-group-compat asm-only`. The same
-> applies to anything else keyed on the group prefix rather than on
-> `ff00::/8`: multicast routes, PIM/smcroute group ranges and MLD snooping
-> filters.
+> Under `-source-mode ssm` the fabric's PIM-SSM range must include the
+> FF0X::B block (RFC 4604 s2), and anything keyed on the group prefix
+> (multicast routes, PIM/smcroute group ranges, MLD snooping filters) must
+> cover `ff05::b:0/112` and `ff0e::b:0/112`.
 
 ### `-control-group-compat` / `CONTROL_GROUP_COMPAT` (default: `both`)
 
-Which multicast prefix the control-plane groups this listener joins are
-derived from:
+Which prefix derivation the control-plane groups this listener joins use:
 
 - index `0xFFFD`: BRC-126 ADVERT beacons on `-beacon-port` and BRC-139
   manifests on `-manifest-beacon-port`, which share that group address;
@@ -730,42 +722,12 @@ derived from:
 
 | Value | Joins |
 |-------|-------|
-| `asm-only` | Always the any-source `FF0x` form, ignoring `-source-mode`. |
-| `both` (default) | Both the `FF0x` form and the `-source-mode`-derived form, where one exists. |
-| `derived` | The `-source-mode`-derived form only: `FF3x` under `-source-mode ssm`. BRC-126/129 conformant. |
+| `asm-only` | The scope-table prefix, ignoring `-source-mode`. |
+| `both` (default) | The scope-table and the `-source-mode`-derived prefix, deduplicated. |
+| `derived` | The `-source-mode`-derived prefix only. |
 
-Under `-source-mode asm` all three collapse to the same single `FF0x`
-prefix, so the flag does nothing in an ASM deployment.
-
-**Why the default is `both`.** Senders and receivers do not all move to the
-`FF3x` form at once, and a mismatch is silent: a listener joined only to
-`FF35::B:FFFD` hears nothing from a retry endpoint advertising into
-`FF05::B:FFFD`, and a beacon that lands on the wrong group raises no error
-anywhere. The symptom is that ADVERTs and manifests simply never arrive, the
-endpoint registry stays empty and the manifest consumer never reaches pilot
-quorum. A listener that joins both forms hears every sender whichever form it
-uses. Each form is its own socket, bound to its group address, so `both` costs
-one extra socket and membership per port.
-
-**Rollout order.** The senders are `retry-endpoint` (ADVERT) and
-`shard-manifest` (manifest); the other receiver is `shard-proxy`:
-
-1. Roll every **receiver** (shard-listener, shard-proxy). Default `both`; no
-   config change needed.
-2. Roll every **sender** (retry-endpoint, shard-manifest). Their default is
-   `asm-only`, so the wire does not move.
-3. One converge sets the **senders** to `derived`. Traffic moves to `FF3x`,
-   which every receiver from step 1 already joined.
-4. After a soak, one converge sets the **receivers** to `derived` to drop
-   the legacy join.
-
-Setting a sender to `derived` before step 1 has covered every receiver is
-the one ordering that silently strands a peer.
-
-Note that under `-source-mode ssm` a fabric's multicast routes and PIM/
-smcroute group ranges are usually derived from the source mode too, and so
-cover `ff35::/16` and `ff3e::/16` but not `ff05::/16`. The legacy leg of
-`both` therefore reaches only same-segment peers on such a fabric.
+All three resolve to the same single FF0X::B group at site and global scope,
+in either source mode. The flag is kept so existing configs still parse.
 
 ---
 
@@ -928,20 +890,16 @@ scope used by the proxy's multicast egress for the control-plane group.
 | Value | ASM prefix | SSM prefix | Reach |
 |--------|-----------|------------|--------------------------------------|
 | `link` | `FF02` | none | Same L2 segment only |
-| `site` | `FF05` | `FF35` | Site-local; crosses routers within a site |
+| `site` | `FF05` | `FF05` | Site-local; crosses routers within a site |
 | `org` | `FF08` | none | Organization-wide |
-| `global` | `FF0E` | `FF3E` | Internet-wide |
+| `global` | `FF0E` | `FF0E` | Internet-wide |
 
-As for the beacon group, the prefix depends on `-source-mode` and on
-`-control-group-compat`: `0xFFFC` is a control-plane group and BRC-129's
-prefix rule covers it. `link` and `org` have no SSM control group, so
-combining either with `-source-mode ssm` and `-control-group-compat derived`
-is a startup error; `asm-only` and `both` keep working.
-
-The proxy emits announcements via its `-source-mode`-derived prefix, so a
-listener that joined only `FF05::B:FFFC` on an SSM fabric would never see an
-announcement; the default (`both`) covers both forms without assuming which
-prefix a given proxy uses.
+As for the beacon group, `0xFFFC` is a control-plane group in the FF0X::B
+block and BRC-129's prefix rule covers it. `link` and `org` have no SSM
+control group, so combining either with `-source-mode ssm` and
+`-control-group-compat derived` is a startup error; `asm-only` and `both`
+join the scope-table group. The proxy emits announcements via its
+`-source-mode`-derived prefix, which is the same group.
 
 ### `-sender-include` / `SENDER_INCLUDE`
 

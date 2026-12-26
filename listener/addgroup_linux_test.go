@@ -51,7 +51,7 @@ func TestWorker_AddGroupFailureLeavesNoMembership(t *testing.T) {
 	if err := unix.Bind(fd, &unix.SockaddrInet6{}); err != nil {
 		t.Fatal(err)
 	}
-	group := netip.MustParseAddr("ff35::b:7e57")
+	group := netip.MustParseAddr("ff05::b:7e57")
 	good := netip.MustParseAddr("2001:db8::10")
 
 	// The host must support an (S,G) join, and show its join and leave.
@@ -96,7 +96,7 @@ func TestWorker_RemoveGroupFailureKeepsMembership(t *testing.T) {
 	if err := unix.Bind(fd, &unix.SockaddrInet6{}); err != nil {
 		t.Fatal(err)
 	}
-	group := netip.MustParseAddr("ff35::b:7e59")
+	group := netip.MustParseAddr("ff05::b:7e59")
 	s1, s2 := netip.MustParseAddr("2001:db8::10"), netip.MustParseAddr("2001:db8::11")
 	w := &Worker{id: 0, iface: lo, joinFd: fd, joinedGroups: map[netip.Addr]map[netip.Addr]struct{}{}}
 	if err := w.AddGroup(group, []netip.Addr{s1, s2}); err != nil {
