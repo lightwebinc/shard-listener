@@ -684,16 +684,10 @@ func TestProcessFrame_VerifyEnabled_BRC12Bypassed(t *testing.T) {
 // byte 0 of the ContentID. hashKey and seqNum are stamped into the BRC-131 header.
 func buildBlockAnnounceFrame(t *testing.T, contentIDByte byte, hashKey, seqNum uint64) []byte {
 	t.Helper()
-	// Build a BlockAnnouncePayload: 80B header + 32B coinbase TxID + 4B subtree count (0).
+	// A BRC-131 announce carries a BRC-144 block body verbatim.
 	var hdr [80]byte
 	hdr[0] = 0x01 // block version byte
-	var coinbaseTxID [32]byte
-	coinbaseTxID[0] = 0xCC
-	announce := &frame.BlockAnnouncePayload{
-		Header:       hdr,
-		CoinbaseTxID: coinbaseTxID,
-	}
-	payload := frame.EncodeBlockAnnounce(announce)
+	payload := blockBody(hdr, 0xCC)
 
 	var contentID [32]byte
 	contentID[0] = contentIDByte
@@ -847,11 +841,10 @@ func TestDeliverReassembledBlock_HeaderEgress(t *testing.T) {
 	t.Cleanup(func() { _ = hdrEgr.Close() })
 	w.SetHeaderEgress(hdrEgr)
 
-	// Build a BlockAnnounce payload.
+	// Build an announce payload: a BRC-144 block body.
 	var hdr [80]byte
 	hdr[0] = 0x02
-	announce := &frame.BlockAnnouncePayload{Header: hdr}
-	payload := frame.EncodeBlockAnnounce(announce)
+	payload := blockBody(hdr, 0)
 
 	var contentID [32]byte
 	contentID[0] = 0xDD

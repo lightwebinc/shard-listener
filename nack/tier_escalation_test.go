@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lightwebinc/shard-common/frame"
 	"github.com/lightwebinc/shard-listener/discovery"
 	"github.com/lightwebinc/shard-listener/nack"
 )
@@ -55,7 +56,7 @@ func (m *mockEndpoint) run() {
 		}
 		if n <= m.throttleThen {
 			var tout [nack.ResponseSize]byte
-			nack.EncodeResponse(&nack.Response{MsgType: nack.MsgTypeTHROTTLED}, tout[:])
+			nack.EncodeResponse(&nack.Response{MsgType: frame.MsgTypeTHROTTLED}, tout[:])
 			_, _ = m.conn.WriteTo(tout[:], src)
 			continue
 		}

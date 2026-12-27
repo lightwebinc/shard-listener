@@ -164,3 +164,12 @@ func TestDecodeADVERT_zeroNACKAddr(t *testing.T) {
 		t.Error("expected error for all-zero NACKAddr")
 	}
 }
+
+func TestDecodeADVERT_badProtoVer(t *testing.T) {
+	var buf [ADVERTSize]byte
+	EncodeADVERT(testADVERT(), buf[:])
+	buf[5] ^= 0x01
+	if _, err := DecodeADVERT(buf[:]); err != ErrBadADVERT {
+		t.Errorf("another protocol version: err = %v, want ErrBadADVERT", err)
+	}
+}

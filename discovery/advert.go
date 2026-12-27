@@ -67,13 +67,16 @@ func EncodeADVERT(a *ADVERT, buf []byte) {
 }
 
 // DecodeADVERT parses an ADVERT beacon from buf.
-// Returns [ErrBadADVERT] if the datagram is too short, magic is wrong,
-// or MsgType is not ADVERT.
+// Returns [ErrBadADVERT] if the datagram is too short, the magic or the
+// protocol version is wrong, or MsgType is not ADVERT.
 func DecodeADVERT(buf []byte) (*ADVERT, error) {
 	if len(buf) < ADVERTSize {
 		return nil, ErrBadADVERT
 	}
 	if binary.BigEndian.Uint32(buf[0:4]) != advertMagic {
+		return nil, ErrBadADVERT
+	}
+	if binary.BigEndian.Uint16(buf[4:6]) != advertProtoVer {
 		return nil, ErrBadADVERT
 	}
 	if buf[6] != MsgTypeADVERT {

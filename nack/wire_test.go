@@ -209,3 +209,31 @@ func TestACKFlags_multicast_unicast(t *testing.T) {
 		}
 	}
 }
+
+// A datagram with another protocol version is refused, for a NACK and for
+// a response, and the NACK Flags byte survives a round trip.
+func TestDecode_ProtoVerAndFlags(t *testing.T) {
+	var nb [nack.NACKSize]byte
+	nack.Encode(&nack.NACK{MsgType: nack.MsgTypeNACK, Flags: nack.FlagProxied, HashKey: 7, StartSeq: 3, EndSeq: 3}, nb[:])
+	n, err := nack.Decode(nb[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Flags != nack.FlagProxied {
+		t.Errorf("Flags = %#x, want %#x", n.Flags, nack.FlagProxied)
+	}
+	nb[5] ^= 0x01
+	if _, err := nack.Decode(nb[:]); err != nack.ErrBadNACK {
+		t.Errorf("NACK with another protocol version: err = %v, want ErrBadNACK", err)
+	}
+
+	var rb [nack.ResponseSize]byte
+	nack.EncodeResponse(&nack.Response{MsgType: nack.MsgTypeACK, SeqNum: 3}, rb[:])
+	if _, err := nack.DecodeResponse(rb[:]); err != nil {
+		t.Fatal(err)
+	}
+	rb[4] ^= 0x80
+	if _, err := nack.DecodeResponse(rb[:]); err != nack.ErrBadResponse {
+		t.Errorf("response with another protocol version: err = %v, want ErrBadResponse", err)
+	}
+}

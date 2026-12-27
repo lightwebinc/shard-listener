@@ -27,7 +27,7 @@ func minedAnnounce(t *testing.T, coinbase [32]byte) []byte {
 			t.Fatal("could not mine regtest header")
 		}
 	}
-	payload := frame.EncodeBlockAnnounce(&frame.BlockAnnouncePayload{Header: hdr, CoinbaseTxID: coinbase})
+	payload := blockBody(hdr, coinbase[0])
 	bf := &frame.BlockFrame{MsgType: frame.BlockMsgAnnounce, ContentID: [32]byte{0xB1}, Payload: payload}
 	buf := make([]byte, frame.HeaderSize+len(payload))
 	if _, err := frame.EncodeBlock(bf, buf); err != nil {
@@ -71,7 +71,7 @@ func TestBlockGate_PoWAndInlineCoinbase(t *testing.T) {
 	// Invalid-PoW announce (zero header ⇒ nBits 0) is dropped.
 	junk := func() []byte {
 		var hdr [80]byte // nBits = 0 ⇒ invalid target
-		payload := frame.EncodeBlockAnnounce(&frame.BlockAnnouncePayload{Header: hdr, CoinbaseTxID: cb})
+		payload := blockBody(hdr, cb[0])
 		bf := &frame.BlockFrame{MsgType: frame.BlockMsgAnnounce, ContentID: [32]byte{0xBA}, Payload: payload}
 		buf := make([]byte, frame.HeaderSize+len(payload))
 		if _, err := frame.EncodeBlock(bf, buf); err != nil {
@@ -106,7 +106,7 @@ func TestBlockGate_OffForwardsEverything(t *testing.T) {
 	w := newWorker(t, addr, filter.New(nil, nil, nil, nil))
 	// Gate off (default): even a zero-PoW announce forwards.
 	var hdr [80]byte
-	payload := frame.EncodeBlockAnnounce(&frame.BlockAnnouncePayload{Header: hdr})
+	payload := blockBody(hdr, 0)
 	bf := &frame.BlockFrame{MsgType: frame.BlockMsgAnnounce, ContentID: [32]byte{0x01}, Payload: payload}
 	buf := make([]byte, frame.HeaderSize+len(payload))
 	if _, err := frame.EncodeBlock(bf, buf); err != nil {

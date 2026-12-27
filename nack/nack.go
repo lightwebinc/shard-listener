@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lightwebinc/shard-common/frame"
 	"github.com/lightwebinc/shard-listener/discovery"
 	"github.com/lightwebinc/shard-listener/metrics"
 )
@@ -1734,7 +1735,7 @@ func (t *Tracker) sendNACK(e *gapEntry) {
 				t.log.Debug("NACK: MISS received, advancing endpoint", "endpoint", endpoint.Addr, "seq_num", e.seqNum)
 				t.advanceEndpoint(e, true, len(snap))
 				return
-			case MsgTypeTHROTTLED:
+			case frame.MsgTypeTHROTTLED:
 				t.log.Debug("NACK: THROTTLED received, holding gap", "endpoint", endpoint.Addr, "seq_num", e.seqNum, "bucket", resp.Flags&0x0F)
 				t.throttleGap(e, resp.Flags)
 				return

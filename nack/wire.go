@@ -40,6 +40,8 @@ package nack
 import (
 	"encoding/binary"
 	"errors"
+
+	"github.com/lightwebinc/shard-common/frame"
 )
 
 const (
@@ -56,14 +58,11 @@ const (
 	// from a retry endpoint.
 	MsgTypeACK byte = 0x12
 
-	// MsgTypeTHROTTLED is a congestion signal from a retry endpoint: the gap was
-	// rate-limited (sequence, chain, or group tier), so the listener should hold
-	// and retry the same endpoint after a backoff rather than escalate. The Flags
-	// low nibble carries a backoff-hint bucket (hold ≈ throttleHintBase<<bucket).
-	MsgTypeTHROTTLED byte = 0x13
-
 	// ResponseSize is the fixed size of a MISS or ACK response datagram.
 	ResponseSize = 16
+
+	// FlagProxied marks a NACK that a retry endpoint forwards upstream.
+	FlagProxied byte = 0x01
 
 	nackMagic    uint32 = 0xE3E1F3E8
 	nackProtoVer uint16 = 0x02BF
@@ -82,6 +81,7 @@ var (
 // NACK is the in-memory representation of a 64-byte NACK datagram.
 type NACK struct {
 	MsgType   byte     // MsgTypeNACK
+	Flags     byte     // bit 0 (FlagProxied) is set by a retry endpoint that forwards upstream; a listener sends 0
 	HashKey   uint64   // stable per-flow identifier (XXH64 of sender+group+subtree)
 	StartSeq  uint64   // first missing sequence number (inclusive)
 	EndSeq    uint64   // last missing sequence number (inclusive; == StartSeq for single-frame)
@@ -94,7 +94,7 @@ func Encode(n *NACK, buf []byte) {
 	binary.BigEndian.PutUint32(buf[0:4], nackMagic)
 	binary.BigEndian.PutUint16(buf[4:6], nackProtoVer)
 	buf[6] = n.MsgType
-	buf[7] = 0x00 // Flags (bit0=Proxied is set only by proxying retry endpoints)
+	buf[7] = n.Flags
 	binary.BigEndian.PutUint64(buf[8:16], n.HashKey)
 	binary.BigEndian.PutUint64(buf[16:24], n.StartSeq)
 	binary.BigEndian.PutUint64(buf[24:32], n.EndSeq)
@@ -102,13 +102,16 @@ func Encode(n *NACK, buf []byte) {
 }
 
 // Decode parses a NACK datagram from buf.
-// Returns [ErrBadNACK] if the datagram is too short, magic is wrong, or
-// MsgType is not MsgTypeNACK.
+// Returns [ErrBadNACK] if the datagram is too short, the magic or the
+// protocol version is wrong, or MsgType is not MsgTypeNACK.
 func Decode(buf []byte) (*NACK, error) {
 	if len(buf) < NACKSize {
 		return nil, ErrBadNACK
 	}
 	if binary.BigEndian.Uint32(buf[0:4]) != nackMagic {
+		return nil, ErrBadNACK
+	}
+	if binary.BigEndian.Uint16(buf[4:6]) != nackProtoVer {
 		return nil, ErrBadNACK
 	}
 	mt := buf[6]
@@ -117,6 +120,7 @@ func Decode(buf []byte) (*NACK, error) {
 	}
 	n := &NACK{
 		MsgType:  mt,
+		Flags:    buf[7],
 		HashKey:  binary.BigEndian.Uint64(buf[8:16]),
 		StartSeq: binary.BigEndian.Uint64(buf[16:24]),
 		EndSeq:   binary.BigEndian.Uint64(buf[24:32]),
@@ -143,8 +147,8 @@ func EncodeResponse(r *Response, buf []byte) {
 }
 
 // DecodeResponse parses a MISS or ACK response from buf.
-// Returns [ErrBadResponse] if the datagram is too short, magic is wrong,
-// or MsgType is not MISS or ACK.
+// Returns [ErrBadResponse] if the datagram is too short, the magic or the
+// protocol version is wrong, or MsgType is not MISS, ACK or THROTTLED.
 func DecodeResponse(buf []byte) (*Response, error) {
 	if len(buf) < ResponseSize {
 		return nil, ErrBadResponse
@@ -152,8 +156,11 @@ func DecodeResponse(buf []byte) (*Response, error) {
 	if binary.BigEndian.Uint32(buf[0:4]) != nackMagic {
 		return nil, ErrBadResponse
 	}
+	if binary.BigEndian.Uint16(buf[4:6]) != nackProtoVer {
+		return nil, ErrBadResponse
+	}
 	mt := buf[6]
-	if mt != MsgTypeMISS && mt != MsgTypeACK && mt != MsgTypeTHROTTLED {
+	if mt != MsgTypeMISS && mt != MsgTypeACK && mt != frame.MsgTypeTHROTTLED {
 		return nil, ErrBadResponse
 	}
 	return &Response{
