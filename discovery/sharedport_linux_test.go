@@ -228,7 +228,7 @@ func TestControlListeners_DoNotTakeWorkerUnicast(t *testing.T) {
 		t.Fatalf("worker bind: %v", err)
 	}
 	started(t, port, 3, beaconShapes(lo, port)["group pair"].Start) // worker + one socket per beacon group
-	started(t, port, 4, announceListener(lo, port).Start)            // + the announce socket
+	started(t, port, 4, announceListener(lo, port).Start)           // + the announce socket
 
 	const n = 64
 	dst := &net.UDPAddr{IP: net.IPv6loopback, Port: port}

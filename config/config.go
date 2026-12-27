@@ -48,6 +48,7 @@
 //	-header-mc-egress-hoplimit         HEADER_MC_EGRESS_HOPLIMIT          1                IPV6_MULTICAST_HOPS for headers
 //	-retry-endpoints                   RETRY_ENDPOINTS                                     Comma-separated host:port retry nodes
 //	-retry-tee                         RETRY_TEE                                           Co-resident retry-endpoint tee ingest host:port (empty=off)
+//	-retry-tee-skip-source             RETRY_TEE_SKIP_SOURCE                               Sources -retry-tee does not mirror (empty = mirror every source)
 //	-nack-jitter-max                   NACK_JITTER_MAX                    200ms            Max NACK suppression jitter
 //	-nack-backoff-base                 NACK_BACKOFF_BASE                  500ms            Base retry backoff (doubles per failed round)
 //	-nack-backoff-max                  NACK_BACKOFF_MAX                   5s               Cap on exponential backoff per gap
@@ -60,6 +61,7 @@
 //	-nack-tail-probe-min-idle          NACK_TAIL_PROBE_MIN_IDLE           500ms            Floor on the tail-probe idle threshold
 //	-nack-tail-probe-max-misses        NACK_TAIL_PROBE_MAX_MISSES         3                Stop probing after this many consecutive MISS answers
 //	-nack-max-flows                    NACK_MAX_FLOWS                     100000           Cap on tracked per-source flows (0 = unbounded)
+//	-nack-max-pending                  NACK_MAX_PENDING                   1048576          Cap on gaps held pending across all flows (0 = unbounded)
 //	-nack-max-forward-jump             NACK_MAX_FORWARD_JUMP              4096             Largest loss burst a flow repairs; a larger jump re-baselines
 //	-beacon-enabled                    BEACON_ENABLED                     true             Enable ADVERT beacon listener
 //	-beacon-port                       BEACON_PORT                        9300             UDP port for beacon reception
@@ -168,8 +170,8 @@ var Scopes = map[string]uint16{
 
 // Config holds all runtime parameters. Fields are read-only after [Load] returns.
 type Config struct {
-	// Mode selects the listener's role in the receiver/delivery split (P3b,
-	// mirrors the proxy -mode). "collapsed" (default) = today's monolith: join
+	// Mode selects the listener's role in the receiver/delivery split.
+	// "collapsed" (default) = the monolith: join
 	// fabric (S,G), demux/gap/NACK, and fan out to consumers in one process.
 	// "receiver" = the multicast-facing half (join + gap/NACK) that forwards raw
 	// frames (envelope-preserving) to the delivery tier: with -delivery-addrs it
@@ -292,9 +294,9 @@ type Config struct {
 	// ControlGroupCompat selects which multicast prefix the control-plane
 	// groups this listener joins are derived from: the 0xFFFD beacon group
 	// (BRC-126 ADVERTs + BRC-139 manifests) and the 0xFFFC BRC-127 subtree
-	// group announce group. "asm-only" | "both" | "derived"; see
-	// controlgroup.go for the rollout order. Receivers default to "both"
-	// so an upgraded listener still hears an un-upgraded sender.
+	// group announce group. "asm-only" | "both" | "derived"; all three
+	// resolve to the same FF0X::B group at site and global scope (see
+	// controlgroup.go). The default is "both".
 	ControlGroupCompat string
 
 	// Auto-shard-config (BRC-139 manifest consumer). All fields are
@@ -428,7 +430,7 @@ func Load() (*Config, error) {
 	flag.StringVar(&c.SourceMode, "source-mode", envStr("SOURCE_MODE", "asm"),
 		"multicast addressing model: asm | ssm")
 	flag.StringVar(&c.Mode, "mode", envStr("LISTENER_MODE", "collapsed"),
-		"role split (P3b): collapsed (default; join+demux+gap/NACK+fan-out) | receiver (mcast half) | delivery (consumer half: unicast-ingest + fan-out, no mcast join, no gap/NACK)")
+		"role split: collapsed (default; join+demux+gap/NACK+fan-out) | receiver (mcast half) | delivery (consumer half: unicast-ingest + fan-out, no mcast join, no gap/NACK)")
 	ssmBootstrapBeacon := flag.String("ssm-bootstrap-beacon", envStr("SSM_BOOTSTRAP_BEACON", ""),
 		"CSV of retry-endpoint sources for SSM join of the beacon group")
 	ssmBootstrapManifest := flag.String("ssm-bootstrap-manifest", envStr("SSM_BOOTSTRAP_MANIFEST", ""),
@@ -729,7 +731,7 @@ func Load() (*Config, error) {
 		}
 	}
 
-	// Validate the receiver/delivery role split (P3b).
+	// Validate the receiver/delivery role split.
 	switch strings.ToLower(c.Mode) {
 	case "", "collapsed":
 		c.Mode = "collapsed"
@@ -766,9 +768,8 @@ func Load() (*Config, error) {
 	}
 
 	// Control-plane group prefix (BRC-126 §Beacon Scopes / BRC-129 §Source
-	// Mode and Address Range). See config/controlgroup.go for the flag-day
-	// rollout order; the receiver default is "both" so upgrading this
-	// binary alone can never strand an un-upgraded sender.
+	// Mode and Address Range). See config/controlgroup.go: every value
+	// resolves to the same FF0X::B group at site and global scope.
 	c.ControlGroupCompat = strings.ToLower(strings.TrimSpace(c.ControlGroupCompat))
 	switch c.ControlGroupCompat {
 	case ControlGroupASMOnly, ControlGroupBoth, ControlGroupDerived:
@@ -777,8 +778,8 @@ func Load() (*Config, error) {
 			c.ControlGroupCompat, strings.Join(ControlGroupCompatValues, "|"))
 	}
 	if c.BeaconEnabled {
-		// Fail closed at load rather than silently falling back to FF05
-		// the way the beacon socket used to.
+		// Fail closed at load: an unresolvable beacon group is a config
+		// error, never a silent fallback to FF05.
 		if _, err := c.BeaconGroupPrefixes(); err != nil {
 			return nil, fmt.Errorf("beacon group: %w", err)
 		}

@@ -11,8 +11,9 @@ import (
 // §Source Mode and Address Range).
 //
 // The control-plane groups sit in the FF0X::B block at index 0xFFFD, which
-// the BRC-126 ADVERT beacon and the BRC-139 shard manifest share, and at index 0xFFFC, the BRC-127 subtree group announce group:
-// FF05::B:FFFD at site scope, FF0E::B:FFFD at global scope. Under
+// the BRC-126 ADVERT beacon and the BRC-139 shard manifest share, and at
+// index 0xFFFC, the BRC-127 subtree group announce group: FF05::B:FFFD and
+// FF05::B:FFFC at site scope, FF0E::B:FFFD and FF0E::B:FFFC at global scope. Under
 // -source-mode=ssm the group address is the same and receivers join it as
 // (S,G) with the configured sources. [shard.Prefix] returns the same prefix
 // as the any-source scope table at site and global scope.
@@ -48,11 +49,11 @@ var ControlGroupCompatValues = []string{ControlGroupASMOnly, ControlGroupBoth, C
 // they always do).
 //
 // The SSM prefix comes from [shard.Prefix], the same helper the data plane
-// uses to build Config.MCPrefix, the scope table below is only consulted
+// uses to build Config.MCPrefix; the scope table below is only consulted
 // for the any-source form, which it already held.
 //
 // BRC-129 defines SSM control groups at site and global scope only (FF05::B
-// and FF0E::B); "link" and "org" have no SSM control group. Under "derived":
+// and FF0E::B); "link" and "org" have no SSM control group. Under "derived"
 // asking for one at such a scope is a config error. Under
 // "both" it yields the scope-table prefix. Under ASM all four scope names
 // yield the scope-table prefix.

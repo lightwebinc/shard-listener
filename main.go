@@ -1,6 +1,7 @@
 // shard-listener receives IPv6 multicast BSV transaction frames,
 // filters by shard and/or subtree, forwards matching frames to a configurable
-// downstream unicast host:port over UDP or TCP, and performs NACK-based gap recovery for BRC-124/BRC-128 frames.
+// downstream unicast host:port over UDP or TCP, and performs NACK-based gap
+// recovery for proxy-stamped frames (non-zero SeqNum).
 package main
 
 import (
@@ -144,7 +145,7 @@ func run() error {
 		return err
 	}
 
-	// Delivery mode (P3b) is the consumer-facing half: it does NOT join fabric
+	// Delivery mode is the consumer-facing half: it does NOT join fabric
 	// (S,G) and runs no gap/NACK, a receiver already did that and forwards raw
 	// frames unicast. The receiver-side machinery below (multicast groups, SSM
 	// bootstrap, NACK tracker, beacon/manifest discovery, cross-listener dedup,

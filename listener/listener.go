@@ -626,7 +626,7 @@ func (w *Worker) Run(ctx context.Context) error {
 	return w.serve(ctx, fd, "listener worker ready", true)
 }
 
-// RunUnicastIngest is the delivery-mode receive loop (P3b): it binds the same
+// RunUnicastIngest is the delivery-mode receive loop: it binds the same
 // SO_REUSEPORT UDP socket but does NOT join any multicast group: a delivery
 // worker receives raw frames UNICAST from a receiver that already joined fabric
 // (S,G) and ran gap/NACK/dedup. Each datagram is fed through the normal frame
