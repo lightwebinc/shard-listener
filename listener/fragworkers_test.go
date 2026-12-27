@@ -57,7 +57,7 @@ func makeBeefObject(t *testing.T, rng *rand.Rand, topic [32]byte, size, fragSize
 		end := min((i+1)*fragSize, size)
 		*seq++
 		buf := make([]byte, frame.HeaderSizeV3+fragSize)
-		n, err := frame.EncodeFragment(buf, o.id, topic, 0xABCD, *seq, uint32(size), uint16(i), uint16(total), frame.FrameVerV9, o.payload[i*fragSize:end])
+		n, err := frame.EncodeFragment(buf, o.id, topic, 0xABCD, *seq, uint32(size), uint16(i), uint16(total), frame.FrameVerV9, 0, o.payload[i*fragSize:end])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,7 +218,7 @@ func TestFragWorkers_OtherClassesInline(t *testing.T) {
 	for i := 0; i < total; i++ {
 		end := min((i+1)*fragSize, len(payload))
 		buf := make([]byte, frame.HeaderSizeV3+fragSize)
-		n, err := frame.EncodeFragment(buf, id, [32]byte{}, 0x77, uint64(i+1), uint32(len(payload)), uint16(i), uint16(total), frame.FrameVerV4, payload[i*fragSize:end])
+		n, err := frame.EncodeFragment(buf, id, [32]byte{}, 0x77, uint64(i+1), uint32(len(payload)), uint16(i), uint16(total), frame.FrameVerV4, 0, payload[i*fragSize:end])
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -65,7 +65,7 @@ func TestReassembledEarlyObjectDoesNotRestartFlow(t *testing.T) {
 	for i := range total {
 		buf := make([]byte, frame.HeaderSizeV3+fragSize)
 		n, err := frame.EncodeFragment(buf, txid, [32]byte{}, hashKey, uint64(50+i), uint32(len(payload)),
-			uint16(i), total, frame.FrameVerV2, payload[i*fragSize:(i+1)*fragSize])
+			uint16(i), total, frame.FrameVerV2, 0, payload[i*fragSize:(i+1)*fragSize])
 		if err != nil {
 			t.Fatal(err)
 		}

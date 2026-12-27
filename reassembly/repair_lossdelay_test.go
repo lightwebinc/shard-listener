@@ -154,7 +154,7 @@ func runLossDelay(t *testing.T, repairWait bool) lossDelayResult {
 		for i := range frags {
 			raw := make([]byte, frame.HeaderSizeV3+fragLen)
 			if _, err := frame.EncodeFragment(raw, txid, [32]byte{}, hashKey, seq, frags*fragLen,
-				uint16(i), frags, frame.FrameVerV2, make([]byte, fragLen)); err != nil {
+				uint16(i), frags, frame.FrameVerV2, 0, make([]byte, fragLen)); err != nil {
 				t.Fatal(err)
 			}
 			retry.mu.Lock()
