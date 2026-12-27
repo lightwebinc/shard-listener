@@ -147,7 +147,7 @@ func newWorker(t *testing.T, addr string, filt *filter.Filter) *Worker {
 	return New(0, iface, 9999, nil, eng, filt, egr, nil, nil, nil, false)
 }
 
-// TestRunUnicastIngest_DeliveryForwardsToSink exercises delivery mode (P3b): a
+// TestRunUnicastIngest_DeliveryForwardsToSink exercises delivery mode: a
 // worker with NO multicast join and none of the receiver-side stages (tracker,
 // dedup, reassembly all nil) reads a raw frame off a UNICAST socket and forwards
 // it through the egress sink, the receiver→delivery handoff, envelope preserved.

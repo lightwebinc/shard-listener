@@ -31,7 +31,7 @@ import (
 
 func main() {
 	port := flag.Int("port", 9102, "UDP port to listen on")
-	count := flag.Int("count", 0, "exit 0 after receiving this many items (0 = run forever)")
+	count := flag.Int("count", 0, "exit 0 after receiving this many items (0 = no target: run until -timeout)")
 	raw := flag.Bool("raw", false, "count raw datagrams without frame decode (for strip-header testing)")
 	timeout := flag.Duration("timeout", 30*time.Second, "exit 1 if -count not reached within this duration (0 = no timeout)")
 	useTCP := flag.Bool("tcp", false, "accept TCP connections and count bytes (reference lane stand-in); needs -bytes")
