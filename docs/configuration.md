@@ -674,10 +674,10 @@ after 3 × their advertised interval without a refresh.
 
 ### `-beacon-port` / `BEACON_PORT` (default: `9300`)
 
-UDP port for receiving ADVERT beacon datagrams. `retry-endpoint` sends its
-ADVERTs to UDP 9300 on the beacon group whatever its `-nack-port` is (the
-NACK port travels inside the ADVERT), so leave this at the default for stock
-retry endpoints.
+UDP port for receiving ADVERT beacon datagrams. It must equal the retry
+endpoints' `-beacon-port` (default 9300; a `retry-endpoint` before v1.23.0
+always sends to 9300). This is not the NACK port: that one travels inside the
+ADVERT.
 
 ### `-beacon-scope` / `BEACON_SCOPE` (default: `site`)
 
